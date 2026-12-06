@@ -1,3 +1,5 @@
+using System.Numerics;
+using Meitou.Game.Ui;
 using Meitou.Modding;
 using Meitou.Simulation;
 
@@ -9,8 +11,13 @@ namespace PauseOnCombat;
 public sealed class PauseOnCombatSettings
 {
     [Setting("Pause on combat",
-        Hint = "Pause the game whenever one of your characters, in any squad, starts a fight or is attacked.")]
-    public bool Enabled { get; set; } = true;
+             Hint = "Pause the game whenever one of your characters, in any squad, starts a fight or is attacked.")]
+             public bool Enabled { get; set; } = true;
+
+             [Setting("Cooldown (game seconds)",
+                      Hint = "After a pause, new fights don't pause again until this much game time has passed.",
+                      Min = 0, Max = 60, Step = 5, VisibleWhen = nameof(Enabled))]
+                      public int CooldownSeconds { get; set; } = 10;
 }
 
 /// <summary>
@@ -33,13 +40,34 @@ public sealed class PauseOnCombatMod : IMod
     int _world = -1;
 
     ModContext _context = null!;
+    ModSettingsGroup _group = null!;
 
     public void Initialize(ModContext context)
     {
         _context = context;
-        context.AddSettings(_settings);   // the player's saved value is applied before this returns
+        _group = context.AddSettings(_settings);   // the player's saved value is applied before this returns
+        context.AddUi(new PauseOnCombatHud(this));
         context.AddFrame(OnFrame);
         context.Log($"loaded (pause on combat: {(_settings.Enabled ? "on" : "off")})");
+    }
+
+    /// <summary>
+    /// Whether pausing on combat is switched on (the HUD button reads it).
+    /// </summary>
+    bool Enabled => _settings.Enabled;
+
+    /// <summary>
+    /// Flips the switch as the Settings page does: the page shows it, Changed is raised and the value is saved. Host thread.
+    /// </summary>
+    void Toggle() => SetEnabled(!_settings.Enabled);
+
+    /// <summary>
+    /// Sets the switch as the Settings page does: the page and the HUD button show it, Changed is raised and the value is saved. Host thread.
+    /// </summary>
+    void SetEnabled(bool on)
+    {
+        var enabled = _group.Settings.First(s => s.Key == nameof(PauseOnCombatSettings.Enabled));
+        enabled.Set(on);
     }
 
     /// <summary>
@@ -75,7 +103,41 @@ public sealed class PauseOnCombatMod : IMod
         if (starter is null || newWorld || !_settings.Enabled) return;
         if (frame.Paused) return;   // already stopped (menu, player pause)
 
-        if (_context.Interface.Pause(true))
+        if (_context.Interface.Pause(true)) {
             frame.Notify(_context.Tr("Combat started ({0}): game paused", starter));
+            SetEnabled(false);   // one-shot: the button shows OFF until the player turns it back on
+        }
+
+    }
+
+    /// <summary>
+    /// A button on the HUD, next to the time and speed controls, that turns pausing on combat on and off.
+    /// </summary>
+    public sealed class PauseOnCombatHud(PauseOnCombatMod mod) : IUiExtension
+    {
+        public string Id => "pause-on-combat";
+
+        public void Register(UiRegistration registration)
+        {
+            string toggle = registration.RegisterAction("toggle", _ => mod.Toggle());
+
+            // Kenshi's standard button look; its normal / highlighted / pushed states come with the skin
+            string buttonStyle = registration.RegisterStyle("button", new UiStyle
+            {
+                Skin = "Kenshi_Button1Skin",
+                TextAlign = "Center",
+            });
+
+            registration.AddScreenControls(UiScreens.Hud, "TimeMoneyPanel", UiAnchorPlacement.Above, _ =>
+            new UiNode("pause-on-combat-toggle", UiNodeKind.Button)
+            {
+                Style = buttonStyle,
+                Placement = new UiPlacement(Width: 150, Height: 26, Right: 0, Bottom: 2),
+                                            Text = mod.Enabled ? "Combat pause: ON" : "Combat pause: OFF",
+                                            //TextColour = mod.Enabled ? new Vector4(0.55f, 0.9f, 0.55f, 1) : new Vector4(0.75f, 0.75f, 0.75f, 1),
+                                            Tooltip = "Pause the game when one of your characters starts a fight or is attacked. Turns off when triggered.",
+                                            Action = toggle,
+            });
+        }
     }
 }
