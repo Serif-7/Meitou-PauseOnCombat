@@ -1,7 +1,7 @@
 {
   "id": "pause-on-combat",
   "version": "1.0.0",
-  "apiVersion": 5,
+  "apiVersion": 4,
   "assemblies": ["PauseOnCombat.dll"],
   "entry": "PauseOnCombat.PauseOnCombatMod",
   // Built against v0.26.3 (AddFrame, AddSettings, Interface.Pause). Widen once tested on other builds.
