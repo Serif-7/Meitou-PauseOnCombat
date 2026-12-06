@@ -13,6 +13,12 @@ public sealed class PauseOnCombatSettings
     [Setting("Pause on combat",
              Hint = "Pause the game whenever one of your characters, in any squad, starts a fight or is attacked.")]
              public bool Enabled { get; set; } = true;
+
+    // [Setting("Adjust Button Location",
+    //          Hint = "Change the position of the Combat Pause toggle on the screen.")]
+    //          Min = 0, Max = 60, Step = 5]
+    //          public int ButtonRight { get; set; } = 0;
+    //          public int ButtonButtom { get; set; } = 2;
 }
 
 /// <summary>
@@ -123,11 +129,11 @@ public sealed class PauseOnCombatMod : IMod
                 TextAlign = "Center",
             });
 
-            registration.AddScreenControls(UiScreens.Hud, "TimeMoneyPanel", UiAnchorPlacement.Above, _ =>
+            registration.AddScreenControls(UiScreens.Hud, "SpeedButtonsPanel", UiAnchorPlacement.Above, _ =>
             new UiNode("pause-on-combat-toggle", UiNodeKind.Button)
             {
                 Style = buttonStyle,
-                Placement = new UiPlacement(Width: 150, Height: 26, Right: 0, Bottom: 2),
+                Placement = new UiPlacement(Width: 150, Height: 26, Right: 40, Bottom: 4),
                                             Text = mod.Enabled ? "Combat pause: ON" : "Combat pause: OFF",
                                             //TextColour = mod.Enabled ? new Vector4(0.55f, 0.9f, 0.55f, 1) : new Vector4(0.75f, 0.75f, 0.75f, 1),
                                             Tooltip = "Pause the game when one of your characters starts a fight or is attacked. Turns off when triggered.",
