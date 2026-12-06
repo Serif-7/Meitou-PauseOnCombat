@@ -1,0 +1,81 @@
+using Meitou.Modding;
+using Meitou.Simulation;
+
+namespace PauseOnCombat;
+
+/// <summary>
+/// The mod's settings: one Off | On switch under the mod on Settings > Mods.
+/// </summary>
+public sealed class PauseOnCombatSettings
+{
+    [Setting("Pause on combat",
+        Hint = "Pause the game whenever one of your characters, in any squad, starts a fight or is attacked.")]
+    public bool Enabled { get; set; } = true;
+}
+
+/// <summary>
+/// Pause on Combat: pauses the game (as the pause key does) the moment combat starts for any of the player's characters.
+///
+/// It works entirely from the per-frame snapshot, so it never touches the simulation and cannot affect determinism or saves:
+///   - a player character whose <see cref="CharacterSnapshot.InCombat"/> goes false -> true (it started fighting), or
+///   - an NPC whose <see cref="CharacterSnapshot.FightsPlayer"/> goes false -> true (it started attacking one of ours,
+///     which also catches a passive or fleeing character that doesn't fight back).
+/// </summary>
+public sealed class PauseOnCombatMod : IMod
+{
+    readonly PauseOnCombatSettings _settings = new();
+
+    // Who was already in a fight last frame, so we only react to new fights.
+    readonly HashSet<CharacterId> _fighting = [];
+    readonly HashSet<CharacterId> _now = [];
+
+    // The world the sets belong to; a load or new game starts over without pausing.
+    int _world = -1;
+
+    ModContext _context = null!;
+
+    public void Initialize(ModContext context)
+    {
+        _context = context;
+        context.AddSettings(_settings);   // the player's saved value is applied before this returns
+        context.AddFrame(OnFrame);
+        context.Log($"loaded (pause on combat: {(_settings.Enabled ? "on" : "off")})");
+    }
+
+    /// <summary>
+    /// Once a frame on the host's thread. Must not touch the world: it only reads the snapshot and calls the interface's pause.
+    /// </summary>
+    void OnFrame(ModFrame frame)
+    {
+        bool newWorld = frame.WorldNumber != _world;
+        if (newWorld)
+        {
+            _world = frame.WorldNumber;
+            _fighting.Clear();
+        }
+
+        _now.Clear();
+        string? starter = null;
+
+        foreach (var c in frame.Snapshot.Characters)
+        {
+            bool fight = c.IsPlayer ? c.InCombat : c.FightsPlayer;
+            if (!fight) continue;
+
+            _now.Add(c.Id);
+            if (starter is null && !_fighting.Contains(c.Id)) starter = c.Name;
+        }
+
+        // Swap: this frame's fighters become the baseline for the next.
+        _fighting.Clear();
+        _fighting.UnionWith(_now);
+
+        // Tracking runs even while switched off, so turning it on mid-fight doesn't pause at once.
+        // On a fresh world (load, new game) fights already under way only set the baseline.
+        if (starter is null || newWorld || !_settings.Enabled) return;
+        if (frame.Paused) return;   // already stopped (menu, player pause)
+
+        if (_context.Interface.Pause(true))
+            frame.Notify(_context.Tr("Combat started ({0}): game paused", starter));
+    }
+}
