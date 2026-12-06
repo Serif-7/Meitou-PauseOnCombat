@@ -13,11 +13,6 @@ public sealed class PauseOnCombatSettings
     [Setting("Pause on combat",
              Hint = "Pause the game whenever one of your characters, in any squad, starts a fight or is attacked.")]
              public bool Enabled { get; set; } = true;
-
-             [Setting("Cooldown (game seconds)",
-                      Hint = "After a pause, new fights don't pause again until this much game time has passed.",
-                      Min = 0, Max = 60, Step = 5, VisibleWhen = nameof(Enabled))]
-                      public int CooldownSeconds { get; set; } = 10;
 }
 
 /// <summary>
