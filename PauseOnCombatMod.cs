@@ -80,7 +80,7 @@ public sealed class PauseOnCombatMod : IMod
     /// </summary>
     void OnFrame(ModFrame frame) {
 
-        float UiScale = frame.UiScale; //kinda dumb I have to save this every frame but whatever, I guess resolutions can change during gameplay sometimes
+        _uiScale = frame.UiScale; //Your UiScale was declared locally in OnFrame, but you never assign it to _uiScale. Consequently, mod.UiScale remains 1 regardless of the actual game UI scale.
 
         bool newWorld = frame.WorldNumber != _world;
         if (newWorld)
