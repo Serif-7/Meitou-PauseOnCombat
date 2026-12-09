@@ -40,6 +40,9 @@ public sealed class PauseOnCombatMod : IMod
     // The world the sets belong to; a load or new game starts over without pausing.
     int _world = -1;
 
+    float _uiScale = 1;
+    internal float UiScale => _uiScale;
+
     ModContext _context = null!;
     ModSettingsGroup _group = null!;
 
@@ -71,11 +74,14 @@ public sealed class PauseOnCombatMod : IMod
         enabled.Set(on);
     }
 
+
     /// <summary>
     /// Once a frame on the host's thread. Must not touch the world: it only reads the snapshot and calls the interface's pause.
     /// </summary>
-    void OnFrame(ModFrame frame)
-    {
+    void OnFrame(ModFrame frame) {
+
+        float UiScale = frame.UiScale; //kinda dumb I have to save this every frame but whatever, I guess resolutions can change during gameplay sometimes
+
         bool newWorld = frame.WorldNumber != _world;
         if (newWorld)
         {
@@ -105,7 +111,7 @@ public sealed class PauseOnCombatMod : IMod
         if (frame.Paused) return;   // already stopped (menu, player pause)
 
         if (_context.Interface.Pause(true)) {
-            frame.Notify(_context.Tr("Combat started ({0}): game paused", starter));
+            frame.Notify(_context.Tr($"Combat started ({starter}): game paused"));
             SetEnabled(false);   // one-shot: the button shows OFF until the player turns it back on
         }
 
@@ -129,16 +135,21 @@ public sealed class PauseOnCombatMod : IMod
                 TextAlign = "Center",
             });
 
-            registration.AddScreenControls(UiScreens.Hud, "SpeedButtonsPanel", UiAnchorPlacement.Above, _ =>
-            new UiNode("pause-on-combat-toggle", UiNodeKind.Button)
-            {
-                Style = buttonStyle,
-                Placement = new UiPlacement(Width: 150, Height: 26, Right: 40, Bottom: 4),
-                                            Text = mod.Enabled ? "Combat pause: ON" : "Combat pause: OFF",
-                                            //TextColour = mod.Enabled ? new Vector4(0.55f, 0.9f, 0.55f, 1) : new Vector4(0.75f, 0.75f, 0.75f, 1),
-                                            Tooltip = "Pause the game when one of your characters starts a fight or is attacked. Turns off when triggered.",
-                                            Action = toggle,
+            registration.AddScreenControls(UiScreens.Hud, "SpeedButtonsPanel", UiAnchorPlacement.Above, _ => {
+
+                float UiScale = mod.UiScale;
+
+                return new UiNode("pause-on-combat-toggle", UiNodeKind.Button)
+                {
+                    Style = buttonStyle,
+                    Placement = new UiPlacement(Width: 150 * UiScale, Height: 26 * UiScale, Right: 40 * UiScale, Bottom: 4 * UiScale),
+                                           Text = mod.Enabled ? "Combat pause: ON" : "Combat pause: OFF",
+                                           //TextColour = mod.Enabled ? new Vector4(0.55f, 0.9f, 0.55f, 1) : new Vector4(0.75f, 0.75f, 0.75f, 1),
+                                           Tooltip = "Pause the game when one of your characters starts a fight or is attacked. Turns off when triggered.",
+                                           Action = toggle,
+                };
             });
+
         }
     }
 }
